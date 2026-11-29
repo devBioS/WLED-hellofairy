@@ -18,6 +18,10 @@ In **LED Preferences**, choose **Hello Fairy 2-wire**, RGB and 400 pixels. The 2
 
 Build from source with `npm ci && npm run build` followed by `pio run -e esp32dev_hellofairy`. Run `pio run -e esp32dev_hellofairy -t factory` to make the merged USB image. The upstream WLED license and the Hello Fairy reference attribution are included.
 
+### Credits
+
+Thank you to hahavideoproductions-dev and the contributors to the Hello Fairy two-wire LED curtain project for reverse-engineering the protocol and sharing their signal captures and ESP32 reference implementation. Their work made this native WLED port possible. [Hello Fairy protocol and reference implementation](https://github.com/hahavideoproductions-dev/Action-Hellofairy-two-wire-led-curtain)
+
 ---
 
 <p align="center">
