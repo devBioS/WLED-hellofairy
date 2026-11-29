@@ -1,4 +1,22 @@
-# Hello Fairy 2-wire auf ESP32-WROOM-32
+# Hello Fairy 2-wire on ESP32-WROOM-32
+
+This WLED 16.0.1 fork adds a native RGB output for the 400-pixel Action Hello Fairy curtain. It targets a classic ESP32-WROOM-32 with 4 MB of flash. The default output is GPIO18. The driver continuously sends the measured 400-pixel frame and its 259-pixel repeat block, including when the picture is black.
+
+## English quick start
+
+1. **Flash the ESP32.** Download `firmware.factory.bin` from this fork’s [releases](https://github.com/devBioS/WLED-hellofairy/releases) for a first USB flash. Disconnect the curtain, substitute your serial port, and run the command below. For a manual WLED OTA update on a classic ESP32 with compatible partitions, use `firmware.bin`.
+2. **Connect the controller.** On the tested KR-026-R1 board, the SMD resistor marked `511` was removed to disconnect the original gate driver. GPIO18 was then connected through a separate 510 Ω series resistor to the gate-side pad. The ESP32 and original controller share ground. The ESP32 can be powered separately by USB and the curtain uses its original power stage. Verify the pad and idle state on your board before connecting it. The German section below also describes a proposed 74AHCT125 setup.
+3. **Configure WLED.** Under **LED Preferences**, select **Hello Fairy 2-wire**, **RGB**, 400 pixels, and GPIO18 or your chosen output GPIO. For one 20 × 20 panel, set the first pixel to **Top / Right**, select **Vertical**, and leave **Serpentine** off.
+4. **Optional Art-Net input.** In **Sync Interfaces → Network DMX input**, select **Art-Net**, **Multi RGB**, and DMX start address 1. Match the sender’s start universe and use three consecutive universes of 510, 510, and 180 channels.
+
+```sh
+esptool.py --chip esp32 --port /dev/ttyUSB0 write_flash 0x0 firmware.factory.bin
+```
+
+For a source build, run `npm ci`, `npm run build`, and `pio run -e esp32dev_hellofairy` from the repository root. Run `pio run -e esp32dev_hellofairy -t factory` to generate the merged USB image.
+
+## Deutsche Anleitung
+
 
 Diese WLED-Variante steuert den 400-Pixel-Vorhang über den nativen Ausgang **Hello Fairy 2-wire** (Typ 36). Der Build verwendet WLED v16.0.1 (29b389df), Arduino-ESP32 2.0.18 und ESP-IDF 4.4.8 für den klassischen ESP32 mit 4 MB Flash. Neue Konfigurationen starten mit GPIO18, 400 Pixeln und RGB. Eine bestehende WLED-Konfiguration im Flash hat Vorrang.
 
