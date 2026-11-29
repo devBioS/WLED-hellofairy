@@ -1,3 +1,25 @@
+## Hello Fairy 2-wire curtain support
+
+This fork of WLED 16.0.1 adds a native RGB output for the 400-pixel Action Hello Fairy curtain with the KR-026-R1 controller. It targets the **classic ESP32-WROOM-32 with 4 MB flash**. The default output is GPIO18.
+
+| Release asset | Use |
+| --- | --- |
+| `firmware.factory.bin` | First USB flash at address `0x0` |
+| `firmware.bin` | Manual WLED OTA update on an ESP32 with compatible partitions |
+| `SHA256SUMS` | Verify the downloaded images |
+
+On GitHub, open the fork's **Releases** page and download the image for your flash method. For a first USB flash, disconnect the curtain and use esptool with your device's serial port.
+
+```sh
+esptool.py --chip esp32 --port /dev/ttyUSB0 write_flash 0x0 firmware.factory.bin
+```
+
+In **LED Preferences**, choose **Hello Fairy 2-wire**, RGB and 400 pixels. The 20 × 20 matrix starts at the top right, runs vertically and uses straight columns. One KR-026-R1 was tested successfully with direct 3.3 V control from GPIO18 through a 510 Ω series resistor after removing the original `511` resistor. Check the [wiring and configuration guide](docs/hellofairy.md) before connecting your controller.
+
+Build from source with `npm ci && npm run build` followed by `pio run -e esp32dev_hellofairy`. Run `pio run -e esp32dev_hellofairy -t factory` to make the merged USB image. The upstream WLED license and the Hello Fairy reference attribution are included.
+
+---
+
 <p align="center">
   <img src="/images/wled_logo_akemi.png">
   <a href="https://github.com/wled-dev/WLED/releases"><img src="https://img.shields.io/github/release/wled-dev/WLED.svg?style=flat-square"></a>

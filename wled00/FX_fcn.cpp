@@ -1211,7 +1211,7 @@ void WS2812FX::finalizeInit() {
   unsigned i2sBusCount = 0;
 
   for (const auto &bus : busConfigs) {
-    if (Bus::isDigital(bus.type) && !Bus::is2Pin(bus.type)) {
+    if (Bus::isDigital(bus.type) && !Bus::is2Pin(bus.type) && bus.type != TYPE_HELLO_FAIRY) {
       digitalCount++;
       if (bus.driverType == 1)
         i2sBusCount++;
@@ -1250,7 +1250,7 @@ void WS2812FX::finalizeInit() {
     // estimate maximum I2S memory usage (only relevant for digital non-2pin busses when I2S is enabled)
     #if !defined(CONFIG_IDF_TARGET_ESP32C3) && !defined(ESP8266)
     bool usesI2S = (bus.iType & 0x01) == 0; // I2S bus types are even numbered, can't use bus.driverType == 1 as getI() may have defaulted to RMT
-    if (Bus::isDigital(bus.type) && !Bus::is2Pin(bus.type) && usesI2S) {
+    if (Bus::isDigital(bus.type) && !Bus::is2Pin(bus.type) && bus.type != TYPE_HELLO_FAIRY && usesI2S) {
       #ifdef NPB_CONF_4STEP_CADENCE
       constexpr unsigned stepFactor = 4; // 4 step cadence (4 bits per pixel bit)
       #else
@@ -1268,7 +1268,7 @@ void WS2812FX::finalizeInit() {
     }
     if (BusManager::add(bus, use_placeholder) != -1) {
       mem += BusManager::busses.back()->getBusSize();
-      if (Bus::isDigital(bus.type) && !Bus::is2Pin(bus.type) && BusManager::busses.back()->isPlaceholder()) digitalCount--; // remove placeholder from digital count
+      if (Bus::isDigital(bus.type) && !Bus::is2Pin(bus.type) && bus.type != TYPE_HELLO_FAIRY && BusManager::busses.back()->isPlaceholder()) digitalCount--; // remove placeholder from digital count
     }
   }
   DEBUG_PRINTF_P(PSTR("Estimated buses + pixel-buffers size: %uB\n"), mem + I2SdmaMem);

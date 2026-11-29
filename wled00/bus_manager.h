@@ -188,7 +188,13 @@ class Bus {
               type == TYPE_ANALOG_2CH    || type == TYPE_ANALOG_5CH ||
               type == TYPE_FW1906        || type == TYPE_WS2805;
     }
-    static constexpr bool  isTypeValid(uint8_t type)  { return (type > 15 && type < 128); }
+    static constexpr bool  isTypeValid(uint8_t type)  {
+#ifndef WLED_ENABLE_HELLO_FAIRY
+      return type > 15 && type < 128 && type != TYPE_HELLO_FAIRY;
+#else
+      return type > 15 && type < 128;
+#endif
+    }
     static constexpr bool  isDigital(uint8_t type)    { return (type >= TYPE_DIGITAL_MIN && type <= TYPE_DIGITAL_MAX) || is2Pin(type); }
     static constexpr bool  is2Pin(uint8_t type)       { return (type >= TYPE_2PIN_MIN && type <= TYPE_2PIN_MAX); }
     static constexpr bool  isOnOff(uint8_t type)      { return (type == TYPE_ONOFF); }
@@ -196,7 +202,7 @@ class Bus {
     static constexpr bool  isVirtual(uint8_t type)    { return (type >= TYPE_VIRTUAL_MIN && type <= TYPE_VIRTUAL_MAX); }
     static constexpr bool  isHub75(uint8_t type)      { return (type >= TYPE_HUB75MATRIX_MIN && type <= TYPE_HUB75MATRIX_MAX); }
     static constexpr bool  is16bit(uint8_t type)      { return type == TYPE_UCS8903 || type == TYPE_UCS8904 || type == TYPE_SM16825; }
-    static constexpr bool  mustRefresh(uint8_t type)  { return type == TYPE_TM1814; }
+    static constexpr bool  mustRefresh(uint8_t type)  { return type == TYPE_TM1814 || type == TYPE_HELLO_FAIRY; }
     static constexpr int   numPWMPins(uint8_t type)   { return (type - 40); }
 
     static inline int16_t  getCCT()                   { return _cct; }
@@ -487,6 +493,14 @@ struct BusConfig {
     type = busType & 0x7F;  // bit 7 may be/is hacked to include refresh info (1=refresh in off state, 0=no refresh)
     size_t nPins = Bus::getNumberOfPins(type);
     for (size_t i = 0; i < nPins; i++) pins[i] = ppins[i];
+#ifdef WLED_ENABLE_HELLO_FAIRY
+    if (type == TYPE_HELLO_FAIRY) {
+      refreshReq = true;
+      driverType = 0;
+      milliAmpsPerLed = 0;
+      milliAmpsMax = 0;
+    }
+#endif
     DEBUGBUS_PRINTF_P(PSTR("Bus: Config (%d-%d, type:%d, CO:%d, rev:%d, skip:%d, AW:%d kHz:%d, mA:%d/%d, driver:%s)\n"),
       (int)start, (int)(start+len),
       (int)type,

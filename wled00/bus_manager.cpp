@@ -16,6 +16,7 @@
 #include "bus_manager.h"
 #include "bus_wrapper.h"
 #include "wled.h"
+#include "bus_hellofairy.h"
 
 // functions to get/set bits in an array - based on functions created by Brandon for GOL
 //  toDo : make this a class that's completely defined in a header file
@@ -352,6 +353,9 @@ void BusDigital::setColorOrder(uint8_t colorOrder) {
 std::vector<LEDType> BusDigital::getLEDTypes() {
   return {
     {TYPE_WS2812_RGB,    "D",  PSTR("WS281x RGB")},
+#ifdef WLED_ENABLE_HELLO_FAIRY
+    {TYPE_HELLO_FAIRY,   "D",  PSTR("Hello Fairy 2-wire")},
+#endif
     {TYPE_WS2811_400KHZ, "D",  PSTR("400kHz RGB")},
     {TYPE_TM1829,        "D",  PSTR("TM1829 RGB")},
     {TYPE_UCS8903,       "D",  PSTR("UCS8903 RGB")},
@@ -1244,6 +1248,9 @@ size_t BusPlaceholder::getPins(uint8_t* pinArray) const {
 //utility to get the approx. memory usage of a given BusConfig inclduding segmentbuffer and global buffer (4 bytes per pixel)
 size_t BusConfig::memUsage() const {
   size_t mem = (count + skipAmount) * 8; // 8 bytes per pixel for segment + global buffer
+#ifdef WLED_ENABLE_HELLO_FAIRY
+  if (type == TYPE_HELLO_FAIRY) return mem + BusHelloFairy::memUsage();
+#endif
   if (Bus::isVirtual(type)) {
     mem += sizeof(BusNetwork) + (count * Bus::getNumberOfChannels(type)); // note: getNumberOfChannels() includes CCT channel if applicable but virtual buses do not use CCT channel buffer
   } else if (Bus::isDigital(type)) {
@@ -1264,12 +1271,31 @@ int BusManager::add(const BusConfig &bc, bool placeholder) {
   unsigned twoPin  = 0;
   for (const auto &bus : busses) {
     if (bus->isPWM()) analog += bus->getPins(); // number of analog channels used
-    if (bus->isDigital() && !bus->is2Pin()) digital++;
+    if (bus->isDigital() && !bus->is2Pin() && bus->getType() != TYPE_HELLO_FAIRY) digital++;
     if (bus->is2Pin()) twoPin++;
   }
-  digital += (Bus::isDigital(bc.type) && !Bus::is2Pin(bc.type));
+  digital += (Bus::isDigital(bc.type) && !Bus::is2Pin(bc.type) && bc.type != TYPE_HELLO_FAIRY);
   analog  += (Bus::isPWM(bc.type) ? Bus::numPWMPins(bc.type) : 0);
   if (digital > WLED_MAX_DIGITAL_CHANNELS || analog > WLED_MAX_ANALOG_CHANNELS) placeholder = true; // TODO: add errorFlag here
+#ifdef WLED_ENABLE_HELLO_FAIRY
+  if (bc.type == TYPE_HELLO_FAIRY) {
+    for (const auto &bus : busses)
+      if (bus->getType() == TYPE_HELLO_FAIRY && bus->isOk()) placeholder = true;
+    if (!placeholder) {
+      auto bus = make_unique<BusHelloFairy>(bc);
+      // The first IDF RMT client selects interrupt flags for all channels.
+      // Start this IRAM streamer before NeoPixelBus installs its TX channels.
+      bus->begin();
+      if (bus->isOk()) {
+        busses.push_back(std::move(bus));
+        return busses.size();
+      }
+    }
+    placeholder = true;
+  }
+#else
+  if (bc.type == TYPE_HELLO_FAIRY) placeholder = true;
+#endif
   if (placeholder) {
     busses.push_back(make_unique<BusPlaceholder>(bc));
   } else if (Bus::isVirtual(bc.type)) {
@@ -1318,6 +1344,7 @@ String BusManager::getLEDTypesJSONString() {
 }
 
 uint8_t BusManager::getI(uint8_t busType, const uint8_t* pins, uint8_t driverPreference) {
+  if (busType == TYPE_HELLO_FAIRY) return 0;
   return PolyBus::getI(busType, pins, driverPreference);
 }
 //do not call this method from system context (network callback)
@@ -1343,7 +1370,7 @@ void BusManager::esp32RMTInvertIdle() {
   unsigned rmt = 0;
   unsigned u = 0;
   for (auto &bus : busses) {
-    if (bus->getLength()==0 || !bus->isDigital() || bus->is2Pin()) continue;
+    if (!bus->isOk() || !bus->isDigital() || bus->is2Pin() || bus->getType() == TYPE_HELLO_FAIRY) continue;
     if (static_cast<BusDigital*>(bus.get())->isI2S()) continue;
     if (u >= WLED_MAX_RMT_CHANNELS) return;
     //assumes that bus number to rmt channel mapping stays 1:1
@@ -1465,7 +1492,7 @@ void BusManager::initializeABL() {
       _useABL = true; // at least one bus has ABL set
       uint32_t ESPshare = MA_FOR_ESP / numABLbuses; // share of ESP current per ABL bus
       for (auto &bus : busses) {
-        if (bus->isDigital() && bus->isOk()) {
+        if (bus->isDigital() && bus->isOk() && bus->getType() != TYPE_HELLO_FAIRY) {
           BusDigital &busd = static_cast<BusDigital&>(*bus);
           uint32_t busLength = busd.getLength();
           uint32_t busDemand = busLength * busd.getLEDCurrent();
@@ -1485,7 +1512,7 @@ void BusManager::applyABL() {
     unsigned milliAmpsSum = 0; // use temporary variable to always return a valid _gMilliAmpsUsed to UI
     unsigned totalLEDs = 0;
     for (auto &bus : busses) {
-      if (bus->isDigital() && bus->isOk()) {
+      if (bus->isDigital() && bus->isOk() && bus->getType() != TYPE_HELLO_FAIRY) {
         BusDigital &busd = static_cast<BusDigital&>(*bus);
         busd.estimateCurrent(); // sets _milliAmpsTotal, current is estimated for all buses even if they have the limit set to 0
         if (_gMilliAmpsMax == 0)
@@ -1510,7 +1537,7 @@ void BusManager::applyABL() {
 
       // apply brightness limit to each bus, if its 255 it will only reset _colorSum
       for (auto &bus : busses) {
-        if (bus->isDigital() && bus->isOk()) {
+        if (bus->isDigital() && bus->isOk() && bus->getType() != TYPE_HELLO_FAIRY) {
           BusDigital &busd = static_cast<BusDigital&>(*bus);
           if (busd.getLEDCurrent() > 0)  // skip buses with LED current set to 0
             busd.applyBriLimit(newBri);
